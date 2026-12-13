@@ -1,0 +1,21 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "bananaus.banana-gdbot",
+	"name": "banana-GDBOT",
+	"version": "v0.1.0",
+	"developer": "bananaus",
+	"description": "Record & playback bot with frame perfect tools and Safe Mode. Made with Claude (AI).",
+	"tags": ["gameplay", "utility"],
+	"settings": {
+		"open-menu": {
+			"type": "keybind",
+			"name": "Open menu",
+			"description": "Opens the banana-GDBOT menu.",
+			"default": ["LeftAlt"],
+			"category": "universal"
+		}
+	}
+}

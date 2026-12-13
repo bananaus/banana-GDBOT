@@ -1,0 +1,38 @@
+name: Build banana-GDBOT
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the mod
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          sdk: given
+          bindings-ref: c6ebc08
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: banana-gdbot
+          path: ${{ steps.build.outputs.build-output }}
+
+      - name: Publish dev build
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete dev-build --yes --cleanup-tag || true
+          gh release create dev-build --prerelease --title "Dev build" --notes "Automatic build of ${GITHUB_SHA}" ${{ steps.build.outputs.build-output }}/*.geode
