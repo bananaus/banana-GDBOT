@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
+#include <Geode/Bindings.hpp>
 
 namespace bgb {
 
@@ -20,7 +21,7 @@ protected:
     void refresh(float dt = 0.f);
     void refreshFiles();
 
-    cocos2d::CCMenuItemToggler* addToggle(cocos2d::CCNode* parent, char const* text, cocos2d::CCPoint pos, bool on, cocos2d::SEL_MenuHandler cb);
+    CCMenuItemToggler* addToggle(cocos2d::CCNode* parent, char const* text, cocos2d::CCPoint pos, bool on, cocos2d::SEL_MenuHandler cb);
     CCMenuItemSpriteExtra* addButton(cocos2d::CCNode* parent, char const* text, cocos2d::CCPoint pos, cocos2d::SEL_MenuHandler cb, float scale = 0.6f);
 
     void onTab(cocos2d::CCObject* sender);
@@ -47,7 +48,7 @@ protected:
     cocos2d::CCLabelBMFont* m_status = nullptr;
     cocos2d::CCLabelBMFont* m_fileLabel = nullptr;
     cocos2d::CCLabelBMFont* m_offsetLabel = nullptr;
-    cocos2d::CCMenuItemToggler* m_safeToggle = nullptr;
+    CCMenuItemToggler* m_safeToggle = nullptr;
     std::vector<std::string> m_files;
     int m_fileIndex = 0;
     int m_tab = 0;

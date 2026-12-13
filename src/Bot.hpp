@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
+#include <Geode/Bindings.hpp>
 #include <string>
 #include <vector>
 
