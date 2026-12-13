@@ -19,7 +19,11 @@ CCObject* Sim::save(PlayLayer* pl) {
 
 void Sim::load(PlayLayer* pl, CCObject* cp) {
     if (!cp) return;
-    pl->loadFromCheckpoint(static_cast<CheckpointObject*>(cp));
+    auto c = static_cast<CheckpointObject*>(cp);
+    pl->loadFromCheckpoint(c);
+    // loadFromCheckpoint moves the sprites but not the physics position
+    if (pl->m_player1 && c->m_player1Checkpoint) pl->m_player1->m_position = c->m_player1Checkpoint->m_position;
+    if (pl->m_player2 && c->m_player2Checkpoint) pl->m_player2->m_position = c->m_player2Checkpoint->m_position;
     died = false;
     completed = false;
 }
@@ -89,17 +93,15 @@ void Sim::selfTest(PlayLayer* pl) {
     this->load(pl, cp);
     log::info("[sim] restore {}", posStr(pl));
 
-    t0 = clock::now();
-    int steps = 0;
-    for (int i = 0; i < 240; i++) {
-        this->step(pl);
-        steps++;
+    for (int run = 1; run <= 2; run++) {
+        t0 = clock::now();
+        for (int i = 0; i < 240; i++) this->step(pl);
+        t1 = clock::now();
+        log::info("[sim] B{}     {} died {} time {}us", run, posStr(pl), died,
+            std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count());
+        this->load(pl, cp);
+        log::info("[sim] restore {}", posStr(pl));
     }
-    t1 = clock::now();
-    log::info("[sim] B(step) {} died {} steps {} time {}us", posStr(pl), died, steps,
-        std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count());
-
-    this->load(pl, cp);
     active = false;
     log::info("[sim] restore {}", posStr(pl));
     drop(cp);
