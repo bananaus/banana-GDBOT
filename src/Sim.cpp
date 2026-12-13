@@ -135,7 +135,10 @@ void Sim::probe(PlayLayer* pl) {
         auto p = pl->m_player1;
         std::string m = modeName(p);
         if (m != last) { last = m; settle = 60; }
-        if (settle > 0 && --settle == 0 && p->m_isOnGround) {
+        if (settle > 1) settle--;
+        else if (settle == 1 && p->m_isOnGround) {
+            settle = 0;
+            log::info("[probe] probing {} at x {:.1f}", m, p->m_position.x);
             auto cp = this->save(pl);
             for (int h : holds) {
                 this->load(pl, cp);
@@ -153,10 +156,10 @@ void Sim::probe(PlayLayer* pl) {
             this->load(pl, cp);
             drop(cp);
         }
-        else if (settle > 0 && settle < 2) settle = 2; // wait until the player is on the ground
         this->step(pl);
         if (pastEnd(pl)) break;
     }
+    log::info("[probe] main line ended at x {:.1f}", pl->m_player1->m_position.x);
     this->load(pl, start);
     drop(start);
     active = false;
