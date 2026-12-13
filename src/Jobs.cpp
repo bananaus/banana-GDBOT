@@ -395,7 +395,7 @@ void AutoSolve::start(PlayLayer* pl) {
     m_acts.clear();
     m_tried.clear();
     this->clearCps();
-    m_valid = false;
+    m_valid = true; // right after the restart the game is at decision 0
     m_k = std::clamp(this->stepsPerDecision(), 1, 8);
     bestPercent = 0.f;
     tries = 0;
