@@ -5,7 +5,7 @@
 	},
 	"id": "bananaus.banana-gdbot",
 	"name": "banana-GDBOT",
-	"version": "v0.1.0",
+	"version": "v0.2.0",
 	"developer": "bananaus",
 	"description": "Record & playback bot with frame perfect tools and Safe Mode. Made with Claude (AI).",
 	"tags": ["gameplay", "utility"],

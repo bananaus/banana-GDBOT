@@ -24,6 +24,9 @@ struct Macro {
 
 enum class State { Idle, Recording, Playing };
 
+// Level Test or Auto Solve is driving the game
+bool jobsRunning();
+
 class Bot {
 public:
     static Bot& get();
@@ -41,6 +44,8 @@ public:
     // the bot played at some point in the current attempt
     bool botUsedThisAttempt = false;
     int dtLogLeft = 0;
+    // Showcase: play with the bot's labels hidden
+    bool showcase = false;
 
     // settings (saved)
     bool userSafeMode() const;
@@ -56,7 +61,7 @@ public:
 
     // Safe Mode is forced while the bot plays
     bool safeActive() const {
-        return this->userSafeMode() || state == State::Playing || botUsedThisAttempt;
+        return this->userSafeMode() || state == State::Playing || botUsedThisAttempt || jobsRunning();
     }
 
     // Click Between Frames makes real clicks land between physics steps, which a

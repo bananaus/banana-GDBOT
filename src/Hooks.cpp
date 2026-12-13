@@ -1,6 +1,7 @@
 #include "Bot.hpp"
 #include "Menu.hpp"
 #include "Sim.hpp"
+#include "Jobs.hpp"
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
@@ -27,10 +28,32 @@ class $modify(BGBBaseLayer, GJBaseGameLayer) {
 
         GJBaseGameLayer::handleButton(down, button, isPlayer1);
 
+        if (bot.state != State::Playing && !bot.injecting && button == 1 && isPlayer1) {
+            uint32_t f = bot.inProcess ? bot.stepFrame : m_gameState.m_currentProgress;
+            bgb::LevelTest::get().onUserInput(f, down);
+        }
+
         if (bot.state == State::Recording && !bot.injecting) {
             uint32_t frame = bot.inProcess ? bot.stepFrame : m_gameState.m_currentProgress;
             bot.record(frame, button, !isPlayer1, down);
         }
+    }
+
+    void update(float dt) {
+        auto& sim = bgb::Sim::get();
+        if (!sim.active && isPlayLayer(this)) {
+            auto pl = static_cast<PlayLayer*>(static_cast<GJBaseGameLayer*>(this));
+            auto& lt = bgb::LevelTest::get();
+            auto& as = bgb::AutoSolve::get();
+            if (lt.running || as.running) {
+                sim.active = true;
+                if (lt.running) lt.tick(pl);
+                else as.tick(pl);
+                sim.active = false;
+                return;
+            }
+        }
+        GJBaseGameLayer::update(dt);
     }
 
     void processCommands(float dt, bool isHalfTick, bool isLastTick) {
@@ -67,6 +90,8 @@ class $modify(BGBPlayLayer, PlayLayer) {
         int baseClicks = 0;
         CCLabelBMFont* safeLabel = nullptr;
         CCLabelBMFont* statusLabel = nullptr;
+        CCLabelBMFont* fpLabel = nullptr;
+        bool deathReported = false;
     };
 
     void bgbSetBase() {
@@ -125,7 +150,17 @@ class $modify(BGBPlayLayer, PlayLayer) {
         f->statusLabel->setColor({ 255, 214, 10 });
         f->statusLabel->setID("bgb-status-label"_spr);
         this->addChild(f->statusLabel, 1000);
-        (void)win;
+
+        f->fpLabel = CCLabelBMFont::create("", "bigFont.fnt");
+        f->fpLabel->setScale(0.35f);
+        f->fpLabel->setAnchorPoint({ 1.f, 1.f });
+        f->fpLabel->setPosition({ win.width - 6.f, win.height - 54.f });
+        f->fpLabel->setOpacity(190);
+        f->fpLabel->setColor({ 120, 200, 255 });
+        f->fpLabel->setID("bgb-fp-label"_spr);
+        this->addChild(f->fpLabel, 1000);
+
+        bgb::LevelTest::get().loadResults(bgb::LevelTest::keyFor(m_level));
         return true;
     }
 
@@ -139,12 +174,18 @@ class $modify(BGBPlayLayer, PlayLayer) {
         PlayLayer::resetLevel();
 
         bot.onReset(this, m_isPracticeMode);
+        bgb::LevelTest::get().onAttemptStart();
+        m_fields->deathReported = false;
         // the new attempt was just counted; undo it in Safe Mode
         if (bot.safeActive()) this->bgbRestoreBase();
         else this->bgbSetBase();
     }
 
     void levelComplete() {
+        if (bgb::Sim::get().active) {
+            bgb::Sim::get().completed = true;
+            return;
+        }
         if (Bot::get().safeActive()) {
             auto f = m_fields.self();
             if (!f->forcedTestMode) {
@@ -170,12 +211,22 @@ class $modify(BGBPlayLayer, PlayLayer) {
             m_isTestMode = true; // no new best in test mode
             PlayLayer::destroyPlayer(player, object);
             m_isTestMode = old;
-            return;
         }
-        PlayLayer::destroyPlayer(player, object);
+        else {
+            PlayLayer::destroyPlayer(player, object);
+        }
+        if (object != m_anticheatSpike && player && player->m_isDead && !m_fields->deathReported
+            && Bot::get().state != State::Playing) {
+            m_fields->deathReported = true;
+            bgb::LevelTest::get().onDeath(this);
+        }
     }
 
     void onQuit() {
+        auto& lt = bgb::LevelTest::get();
+        auto& as = bgb::AutoSolve::get();
+        if (lt.running) lt.cancel(nullptr, "Analysis stopped");
+        if (as.running) as.cancel(nullptr, "Auto Solve stopped");
         auto& bot = Bot::get();
         if (bot.safeActive()) this->bgbRestoreBase();
         this->bgbUndoForcedTestMode();
@@ -188,11 +239,22 @@ class $modify(BGBPlayLayer, PlayLayer) {
         PlayLayer::postUpdate(dt);
         auto& bot = Bot::get();
         auto f = m_fields.self();
+        auto& lt = bgb::LevelTest::get();
+        auto& as = bgb::AutoSolve::get();
         if (f->safeLabel) f->safeLabel->setVisible(bot.safeActive() && bot.showSafeLabel());
         if (f->statusLabel) {
-            bool show = bot.state != State::Idle && bot.showStatusLabel();
-            f->statusLabel->setVisible(show);
-            if (show) f->statusLabel->setString(bot.statusText().c_str());
+            std::string text;
+            if (lt.running) text = lt.status;
+            else if (as.running) text = as.status;
+            else if (bot.state != State::Idle && bot.showStatusLabel() && !bot.showcase) text = bot.statusText();
+            f->statusLabel->setVisible(!text.empty());
+            if (!text.empty()) f->statusLabel->setString(text.c_str());
+        }
+        if (f->fpLabel) {
+            bool show = lt.liveCounter() && !lt.running && !as.running && !bot.showcase && !lt.fpList.empty()
+                && bgb::LevelTest::keyFor(m_level) == lt.levelKey;
+            f->fpLabel->setVisible(show);
+            if (show) f->fpLabel->setString(fmt::format("FP {} of {}", lt.passedCount(this), lt.fpList.size()).c_str());
         }
     }
 };

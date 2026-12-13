@@ -11,6 +11,53 @@ Sim& Sim::get() {
     return sim;
 }
 
+CCObject* Sim::save(PlayLayer* pl) {
+    auto cp = pl->createCheckpoint();
+    if (cp) cp->retain();
+    return cp;
+}
+
+void Sim::load(PlayLayer* pl, CCObject* cp) {
+    if (!cp) return;
+    pl->loadFromCheckpoint(static_cast<CheckpointObject*>(cp));
+    died = false;
+    completed = false;
+}
+
+void Sim::drop(CCObject*& cp) {
+    if (cp) cp->release();
+    cp = nullptr;
+}
+
+bool Sim::pastEnd(PlayLayer* pl) {
+    return pl->m_player1 && pl->m_levelLength > 0.f && pl->m_player1->getPositionX() >= pl->m_levelLength;
+}
+
+bool Sim::step(PlayLayer* pl) {
+    uint32_t start = frame(pl);
+    // update() runs the physics steps that fit in dt; normally exactly one
+    for (int guard = 0; guard < 4 && frame(pl) == start; guard++) {
+        pl->update(1.f / 240.f);
+        if (died) break;
+    }
+    return !died;
+}
+
+void Sim::press(PlayLayer* pl, int button, bool player2, bool down) {
+    pl->handleButton(down, button, !player2);
+}
+
+bool Sim::holding(PlayLayer* pl) {
+    if (!pl->m_player1) return false;
+    auto& m = pl->m_player1->m_holdingButtons;
+    auto it = m.find(1);
+    return it != m.end() && it->second;
+}
+
+void Sim::syncHold(PlayLayer* pl, bool held) {
+    if (holding(pl) != held) this->press(pl, 1, false, held);
+}
+
 static std::string posStr(PlayLayer* pl) {
     auto p = pl->m_player1;
     if (!p) return "none";
@@ -23,16 +70,14 @@ void Sim::selfTest(PlayLayer* pl) {
     if (!pl || !pl->m_player1) return;
     using clock = std::chrono::steady_clock;
 
-    auto cp = pl->createCheckpoint();
+    auto cp = this->save(pl);
     if (!cp) {
         log::warn("[sim] createCheckpoint returned null");
         return;
     }
-    cp->retain();
-    uint32_t p0 = pl->m_gameState.m_currentProgress;
+    uint32_t p0 = frame(pl);
     log::info("[sim] start   {}", posStr(pl));
 
-    // A: processCommands only
     active = true;
     died = false;
     auto t0 = clock::now();
@@ -41,21 +86,23 @@ void Sim::selfTest(PlayLayer* pl) {
     log::info("[sim] A(pc)   {} died {} time {}us", posStr(pl), died,
         std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count());
 
-    pl->loadFromCheckpoint(cp);
+    this->load(pl, cp);
     log::info("[sim] restore {}", posStr(pl));
 
-    // B: full update (one step + postUpdate per call)
-    died = false;
     t0 = clock::now();
-    for (int i = 0; i < 240; i++) pl->update(1.f / 240.f);
+    int steps = 0;
+    for (int i = 0; i < 240; i++) {
+        this->step(pl);
+        steps++;
+    }
     t1 = clock::now();
-    log::info("[sim] B(upd)  {} died {} time {}us", posStr(pl), died,
+    log::info("[sim] B(step) {} died {} steps {} time {}us", posStr(pl), died, steps,
         std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count());
 
-    pl->loadFromCheckpoint(cp);
+    this->load(pl, cp);
     active = false;
     log::info("[sim] restore {}", posStr(pl));
-    cp->release();
+    drop(cp);
 
     truthFrame = p0 + 480;
     truthPending = true;
@@ -63,7 +110,7 @@ void Sim::selfTest(PlayLayer* pl) {
 
 void Sim::onRealStep(PlayLayer* pl) {
     if (!truthPending) return;
-    if (pl->m_gameState.m_currentProgress >= truthFrame) {
+    if (frame(pl) >= truthFrame) {
         truthPending = false;
         log::info("[sim] REAL    {}", posStr(pl));
     }

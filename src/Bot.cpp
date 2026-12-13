@@ -58,6 +58,7 @@ void Bot::startPlaying() {
 
 void Bot::stop() {
     this->setCbfStepMode(false);
+    showcase = false;
     state = State::Idle;
     playIndex = 0;
 }

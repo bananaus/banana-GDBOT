@@ -41,11 +41,34 @@ protected:
     void onOffsetPlus(cocos2d::CCObject*);
     void onClose(cocos2d::CCObject*);
     void onSimTest(cocos2d::CCObject*);
+    void onAnalyze(cocos2d::CCObject*);
+    void onAnalyzeStop(cocos2d::CCObject*);
+    void onFpsMinus(cocos2d::CCObject*);
+    void onFpsPlus(cocos2d::CCObject*);
+    void onThrMinus(cocos2d::CCObject*);
+    void onThrPlus(cocos2d::CCObject*);
+    void onFpPrev(cocos2d::CCObject*);
+    void onFpNext(cocos2d::CCObject*);
+    void onLiveCounter(cocos2d::CCObject*);
+    void onDeathReport(cocos2d::CCObject*);
+    void onSolveStart(cocos2d::CCObject*);
+    void onSolveStop(cocos2d::CCObject*);
+    void onKMinus(cocos2d::CCObject*);
+    void onKPlus(cocos2d::CCObject*);
+    void onShowcase(cocos2d::CCObject*);
 
     void restartLevel();
 
-    cocos2d::CCNode* m_tabMenus[3] = { nullptr, nullptr, nullptr };
-    CCMenuItemSpriteExtra* m_tabButtons[3] = { nullptr, nullptr, nullptr };
+    cocos2d::CCNode* m_tabMenus[4] = { nullptr, nullptr, nullptr, nullptr };
+    CCMenuItemSpriteExtra* m_tabButtons[4] = { nullptr, nullptr, nullptr, nullptr };
+    cocos2d::CCLabelBMFont* m_ltStatus = nullptr;
+    cocos2d::CCLabelBMFont* m_ltFps = nullptr;
+    cocos2d::CCLabelBMFont* m_ltThr = nullptr;
+    cocos2d::CCLabelBMFont* m_ltList = nullptr;
+    cocos2d::CCLabelBMFont* m_ltDied = nullptr;
+    cocos2d::CCLabelBMFont* m_asStatus = nullptr;
+    cocos2d::CCLabelBMFont* m_asK = nullptr;
+    int m_fpPage = 0;
     cocos2d::CCLabelBMFont* m_status = nullptr;
     cocos2d::CCLabelBMFont* m_fileLabel = nullptr;
     cocos2d::CCLabelBMFont* m_offsetLabel = nullptr;

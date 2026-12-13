@@ -1,6 +1,7 @@
 #include "Menu.hpp"
 #include "Bot.hpp"
 #include "Sim.hpp"
+#include "Jobs.hpp"
 
 using namespace geode::prelude;
 
@@ -102,12 +103,12 @@ CCMenuItemSpriteExtra* BotMenu::addButton(CCNode* parent, char const* text, CCPo
 void BotMenu::buildTabs() {
     auto win = CCDirector::get()->getWinSize();
     CCPoint center = { win.width / 2, win.height / 2 };
-    char const* names[3] = { "Bot", "Level Test", "Showcase" };
-    for (int i = 0; i < 3; i++) {
-        auto spr = ButtonSprite::create(names[i], "bigFont.fnt", "GJ_button_04.png", 0.45f);
+    char const* names[4] = { "Bot", "Level Test", "Auto Solve", "Showcase" };
+    for (int i = 0; i < 4; i++) {
+        auto spr = ButtonSprite::create(names[i], "bigFont.fnt", "GJ_button_04.png", 0.38f);
         auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(BotMenu::onTab));
         btn->setTag(i);
-        btn->setPosition({ (i - 1) * 130.f, H / 2 - 48.f });
+        btn->setPosition({ (i - 1.5f) * 100.f, H / 2 - 48.f });
         m_buttonMenu->addChild(btn);
         m_tabButtons[i] = btn;
 
@@ -166,30 +167,78 @@ void BotMenu::buildTabs() {
 
     // ---------- Level Test ----------
     auto lt = m_tabMenus[1];
-    auto ltText = makeLabel("Level Test is coming in v0.2:", 0.45f);
-    ltText->setPosition({ 0.f, 40.f });
-    lt->addChild(ltText);
-    auto ltText2 = makeLabel("frame perfect finder, live FP counter,\nearly/late report, most-died spots", 0.3f);
-    ltText2->setAlignment(kCCTextAlignmentCenter);
-    ltText2->setPosition({ 0.f, 0.f });
-    lt->addChild(ltText2);
-    this->addButton(lt, "Sim self-test", { 0.f, -60.f }, menu_selector(BotMenu::onSimTest), 0.5f);
+    m_ltStatus = makeLabel("", 0.4f);
+    m_ltStatus->setPosition({ 0.f, 72.f });
+    lt->addChild(m_ltStatus);
+    this->addButton(lt, "Analyze macro", { -90.f, 42.f }, menu_selector(BotMenu::onAnalyze), 0.55f);
+    this->addButton(lt, "Stop", { 110.f, 42.f }, menu_selector(BotMenu::onAnalyzeStop), 0.55f);
+
+    m_ltFps = makeLabel("", 0.33f);
+    m_ltFps->setPosition({ -120.f, 10.f });
+    lt->addChild(m_ltFps);
+    this->addButton(lt, "-", { -185.f, 10.f }, menu_selector(BotMenu::onFpsMinus), 0.4f);
+    this->addButton(lt, "+", { -55.f, 10.f }, menu_selector(BotMenu::onFpsPlus), 0.4f);
+    m_ltThr = makeLabel("", 0.33f);
+    m_ltThr->setPosition({ 95.f, 10.f });
+    lt->addChild(m_ltThr);
+    this->addButton(lt, "-", { 20.f, 10.f }, menu_selector(BotMenu::onThrMinus), 0.4f);
+    this->addButton(lt, "+", { 175.f, 10.f }, menu_selector(BotMenu::onThrPlus), 0.4f);
+
+    m_ltList = makeLabel("", 0.3f);
+    m_ltList->setAlignment(kCCTextAlignmentCenter);
+    m_ltList->setPosition({ 0.f, -36.f });
+    lt->addChild(m_ltList);
+    this->addButton(lt, "<", { -185.f, -36.f }, menu_selector(BotMenu::onFpPrev), 0.4f);
+    this->addButton(lt, ">", { 185.f, -36.f }, menu_selector(BotMenu::onFpNext), 0.4f);
+
+    auto& test = LevelTest::get();
+    this->addToggle(lt, "Live FP counter", { -185.f, -88.f }, test.liveCounter(), menu_selector(BotMenu::onLiveCounter));
+    this->addToggle(lt, "Death report", { 10.f, -88.f }, test.deathReport(), menu_selector(BotMenu::onDeathReport));
+    m_ltDied = makeLabel("", 0.3f);
+    m_ltDied->setPosition({ 0.f, -115.f });
+    lt->addChild(m_ltDied);
+    auto ltNote = makeLabel("Analyze needs a macro that beats the level (Bot tab).", 0.28f, "chatFont.fnt");
+    ltNote->setScale(0.55f);
+    ltNote->setColor({ 255, 220, 150 });
+    ltNote->setPosition({ 0.f, -136.f });
+    lt->addChild(ltNote);
+
+    // ---------- Auto Solve ----------
+    auto as = m_tabMenus[2];
+    m_asStatus = makeLabel("", 0.4f);
+    m_asStatus->setPosition({ 0.f, 72.f });
+    as->addChild(m_asStatus);
+    this->addButton(as, "Start", { -90.f, 42.f }, menu_selector(BotMenu::onSolveStart), 0.6f);
+    this->addButton(as, "Stop", { 90.f, 42.f }, menu_selector(BotMenu::onSolveStop), 0.6f);
+    m_asK = makeLabel("", 0.35f);
+    m_asK->setPosition({ 0.f, 5.f });
+    as->addChild(m_asK);
+    this->addButton(as, "-", { -150.f, 5.f }, menu_selector(BotMenu::onKMinus), 0.45f);
+    this->addButton(as, "+", { 150.f, 5.f }, menu_selector(BotMenu::onKPlus), 0.45f);
+    auto asText = makeLabel("The bot tries again and again with the game's own physics\nand finds the clicks itself. Lower steps = more precise but slower.\nBest on easier levels. When solved, press Play or Save in the Bot tab.", 0.28f, "chatFont.fnt");
+    asText->setScale(0.55f);
+    asText->setAlignment(kCCTextAlignmentCenter);
+    asText->setPosition({ 0.f, -45.f });
+    as->addChild(asText);
+    this->addButton(as, "Self-test", { 0.f, -110.f }, menu_selector(BotMenu::onSimTest), 0.4f);
 
     // ---------- Showcase ----------
-    auto sc = m_tabMenus[2];
-    auto scText = makeLabel("Showcase is coming in v0.3:", 0.45f);
-    scText->setPosition({ 0.f, 40.f });
+    auto sc = m_tabMenus[3];
+    auto scText = makeLabel("Plays the macro with the bot labels hidden.", 0.32f);
+    scText->setPosition({ 0.f, 70.f });
     sc->addChild(scText);
-    auto scText2 = makeLabel("clean playback for OBS\nand a Record Video option", 0.3f);
+    this->addButton(sc, "Play showcase", { 0.f, 35.f }, menu_selector(BotMenu::onShowcase), 0.6f);
+    auto scText2 = makeLabel("Record it with OBS. The Record Video button comes next.\nTurn off the SAFE MODE label in the Bot tab for a clean video.", 0.28f, "chatFont.fnt");
+    scText2->setScale(0.55f);
     scText2->setAlignment(kCCTextAlignmentCenter);
-    scText2->setPosition({ 0.f, 0.f });
+    scText2->setPosition({ 0.f, -20.f });
     sc->addChild(scText2);
 }
 
 void BotMenu::showTab(int tab) {
-    if (tab < 0 || tab > 2) tab = 0;
+    if (tab < 0 || tab > 3) tab = 0;
     m_tab = tab;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         m_tabMenus[i]->setVisible(i == tab);
         if (auto items = static_cast<CCMenu*>(m_tabMenus[i]->getChildByTag(1))) items->setEnabled(i == tab);
         if (m_tabButtons[i]) m_tabButtons[i]->setOpacity(i == tab ? 255 : 140);
@@ -203,6 +252,34 @@ void BotMenu::onTab(CCObject* sender) {
 
 void BotMenu::refresh(float) {
     auto& bot = Bot::get();
+    auto& test = LevelTest::get();
+    auto& solve = AutoSolve::get();
+    if (m_ltStatus) m_ltStatus->setString(test.resultText().c_str());
+    if (m_ltFps) m_ltFps->setString(fmt::format("{} FPS", test.fps()).c_str());
+    if (m_ltThr) m_ltThr->setString(fmt::format("FP = {} frame{}", test.threshold(), test.threshold() == 1 ? "" : "s").c_str());
+    if (m_ltList) {
+        std::string text;
+        if (test.fpList.empty()) text = "(no frame perfects yet)";
+        else {
+            int pages = static_cast<int>((test.fpList.size() + 3) / 4);
+            if (m_fpPage >= pages) m_fpPage = 0;
+            for (int i = m_fpPage * 4; i < std::min<int>(m_fpPage * 4 + 4, static_cast<int>(test.fpList.size())); i++) {
+                auto const& e = test.events[test.fpList[i]];
+                text += fmt::format("#{}  {:.1f}%   {:.2f} frames  (early {} / late {} steps)\n", i + 1, e.percent, test.windowFrames(e), e.early, e.late);
+            }
+        }
+        m_ltList->setString(text.c_str());
+        m_ltList->limitLabelWidth(330.f, 0.3f, 0.1f);
+    }
+    if (m_ltDied) {
+        std::string text = "Most died: ";
+        auto died = test.mostDied(test.levelKey);
+        if (died.empty()) text += "-";
+        for (auto const& [idx, n] : died) text += fmt::format("FP #{} ({}x)  ", idx, n);
+        m_ltDied->setString(text.c_str());
+    }
+    if (m_asStatus) m_asStatus->setString(solve.running || solve.solved || solve.status != "Ready" ? solve.status.c_str() : "Ready");
+    if (m_asK) m_asK->setString(fmt::format("Steps per decision: {}", solve.stepsPerDecision()).c_str());
     if (m_status) m_status->setString(bot.statusText().c_str());
     if (m_offsetLabel) m_offsetLabel->setString(fmt::format("{}", bot.frameOffset()).c_str());
     if (m_fileLabel) {
@@ -346,6 +423,116 @@ void BotMenu::onSimTest(CCObject*) {
     }
     Sim::get().selfTest(pl);
     Notification::create("Sim test done (see log)", NotificationIcon::Info)->show();
+}
+
+void BotMenu::onAnalyze(CCObject*) {
+    auto pl = PlayLayer::get();
+    if (!pl) {
+        Notification::create("Open the level first", NotificationIcon::Warning)->show();
+        return;
+    }
+    if (Bot::get().macro.inputs.empty()) {
+        Notification::create("Record, load or Auto Solve a macro first", NotificationIcon::Warning)->show();
+        return;
+    }
+    LevelTest::get().start(pl);
+    this->onClose(nullptr);
+}
+
+void BotMenu::onAnalyzeStop(CCObject*) {
+    auto& test = LevelTest::get();
+    if (test.running) test.cancel(PlayLayer::get(), "Analysis stopped");
+    this->refresh();
+}
+
+static int const FPS_STEPS[] = { 30, 60, 120, 144, 240 };
+
+void BotMenu::onFpsMinus(CCObject*) {
+    auto& t = LevelTest::get();
+    int cur = t.fps();
+    int v = FPS_STEPS[0];
+    for (int s : FPS_STEPS) if (s < cur) v = s;
+    t.setFps(v);
+    this->refresh();
+}
+
+void BotMenu::onFpsPlus(CCObject*) {
+    auto& t = LevelTest::get();
+    int cur = t.fps();
+    int v = FPS_STEPS[4];
+    for (int i = 4; i >= 0; i--) if (FPS_STEPS[i] > cur) v = FPS_STEPS[i];
+    t.setFps(v);
+    this->refresh();
+}
+
+void BotMenu::onThrMinus(CCObject*) {
+    auto& t = LevelTest::get();
+    t.setThreshold(std::max(1, t.threshold() - 1));
+    this->refresh();
+}
+
+void BotMenu::onThrPlus(CCObject*) {
+    auto& t = LevelTest::get();
+    t.setThreshold(std::min(4, t.threshold() + 1));
+    this->refresh();
+}
+
+void BotMenu::onFpPrev(CCObject*) {
+    if (m_fpPage > 0) m_fpPage--;
+    this->refresh();
+}
+
+void BotMenu::onFpNext(CCObject*) {
+    m_fpPage++;
+    this->refresh();
+}
+
+void BotMenu::onLiveCounter(CCObject* sender) {
+    LevelTest::get().setLiveCounter(!static_cast<CCMenuItemToggler*>(sender)->isToggled());
+}
+
+void BotMenu::onDeathReport(CCObject* sender) {
+    LevelTest::get().setDeathReport(!static_cast<CCMenuItemToggler*>(sender)->isToggled());
+}
+
+void BotMenu::onSolveStart(CCObject*) {
+    auto pl = PlayLayer::get();
+    if (!pl) {
+        Notification::create("Open the level first", NotificationIcon::Warning)->show();
+        return;
+    }
+    AutoSolve::get().start(pl);
+    this->onClose(nullptr);
+}
+
+void BotMenu::onSolveStop(CCObject*) {
+    auto& s = AutoSolve::get();
+    if (s.running) s.cancel(PlayLayer::get(), "Auto Solve stopped");
+    this->refresh();
+}
+
+void BotMenu::onKMinus(CCObject*) {
+    auto& s = AutoSolve::get();
+    s.setStepsPerDecision(std::max(1, s.stepsPerDecision() / 2));
+    this->refresh();
+}
+
+void BotMenu::onKPlus(CCObject*) {
+    auto& s = AutoSolve::get();
+    s.setStepsPerDecision(std::min(8, s.stepsPerDecision() * 2));
+    this->refresh();
+}
+
+void BotMenu::onShowcase(CCObject*) {
+    auto& bot = Bot::get();
+    if (bot.macro.inputs.empty()) {
+        Notification::create("Record or load a macro first", NotificationIcon::Warning)->show();
+        return;
+    }
+    bot.startPlaying();
+    bot.showcase = true;
+    this->restartLevel();
+    this->onClose(nullptr);
 }
 
 void BotMenu::onClose(CCObject*) {
