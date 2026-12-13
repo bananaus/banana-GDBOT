@@ -40,6 +40,7 @@ protected:
     void onOffsetMinus(cocos2d::CCObject*);
     void onOffsetPlus(cocos2d::CCObject*);
     void onClose(cocos2d::CCObject*);
+    void onSimTest(cocos2d::CCObject*);
 
     void restartLevel();
 

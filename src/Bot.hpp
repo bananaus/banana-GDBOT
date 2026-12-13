@@ -40,6 +40,7 @@ public:
     uint32_t stepFrame = 0;
     // the bot played at some point in the current attempt
     bool botUsedThisAttempt = false;
+    int dtLogLeft = 0;
 
     // settings (saved)
     bool userSafeMode() const;

@@ -1,5 +1,6 @@
 #include "Menu.hpp"
 #include "Bot.hpp"
+#include "Sim.hpp"
 
 using namespace geode::prelude;
 
@@ -172,6 +173,7 @@ void BotMenu::buildTabs() {
     ltText2->setAlignment(kCCTextAlignmentCenter);
     ltText2->setPosition({ 0.f, 0.f });
     lt->addChild(ltText2);
+    this->addButton(lt, "Sim self-test", { 0.f, -60.f }, menu_selector(BotMenu::onSimTest), 0.5f);
 
     // ---------- Showcase ----------
     auto sc = m_tabMenus[2];
@@ -334,6 +336,16 @@ void BotMenu::onOffsetPlus(CCObject*) {
     auto& bot = Bot::get();
     bot.setFrameOffset(std::min(5, bot.frameOffset() + 1));
     this->refresh();
+}
+
+void BotMenu::onSimTest(CCObject*) {
+    auto pl = PlayLayer::get();
+    if (!pl) {
+        Notification::create("Open a level first", NotificationIcon::Warning)->show();
+        return;
+    }
+    Sim::get().selfTest(pl);
+    Notification::create("Sim test done (see log)", NotificationIcon::Info)->show();
 }
 
 void BotMenu::onClose(CCObject*) {

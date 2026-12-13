@@ -99,6 +99,7 @@ void Bot::onReset(GJBaseGameLayer* layer, bool practice) {
     }
 
     botUsedThisAttempt = (state == State::Playing);
+    dtLogLeft = 8;
 }
 
 void Bot::record(uint32_t frame, int button, bool player2, bool down) {

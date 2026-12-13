@@ -1,5 +1,6 @@
 #include "Bot.hpp"
 #include "Menu.hpp"
+#include "Sim.hpp"
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
@@ -17,7 +18,7 @@ static bool isPlayLayer(GJBaseGameLayer* layer) {
 class $modify(BGBBaseLayer, GJBaseGameLayer) {
     void handleButton(bool down, int button, bool isPlayer1) {
         auto& bot = Bot::get();
-        if (!isPlayLayer(this)) {
+        if (!isPlayLayer(this) || bgb::Sim::get().active) {
             GJBaseGameLayer::handleButton(down, button, isPlayer1);
             return;
         }
@@ -33,16 +34,21 @@ class $modify(BGBBaseLayer, GJBaseGameLayer) {
     }
 
     void processCommands(float dt, bool isHalfTick, bool isLastTick) {
-        if (!isPlayLayer(this)) {
+        if (!isPlayLayer(this) || bgb::Sim::get().active) {
             GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
             return;
         }
         auto& bot = Bot::get();
+        if (bot.dtLogLeft > 0 && bot.debugLog()) {
+            bot.dtLogLeft--;
+            log::info("[dt] prog {} dt {:.7f} half {} last {}", m_gameState.m_currentProgress, dt, isHalfTick, isLastTick);
+        }
         bot.stepFrame = m_gameState.m_currentProgress;
         if (bot.state == State::Playing) bot.inject(this, bot.stepFrame);
         bot.inProcess = true;
         GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
         bot.inProcess = false;
+        bgb::Sim::get().onRealStep(static_cast<PlayLayer*>(static_cast<GJBaseGameLayer*>(this)));
         if (bot.debugLog() && (bot.stepFrame % 480 == 0) && m_player1) {
             log::info("[pos] prog {} -> {} x {:.4f} y {:.4f} half {} last {}", bot.stepFrame, m_gameState.m_currentProgress,
                 m_player1->getPositionX(), m_player1->getPositionY(), isHalfTick, isLastTick);
@@ -154,6 +160,11 @@ class $modify(BGBPlayLayer, PlayLayer) {
     }
 
     void destroyPlayer(PlayerObject* player, GameObject* object) {
+        auto& sim = bgb::Sim::get();
+        if (sim.active) {
+            if (object != m_anticheatSpike) sim.died = true;
+            return;
+        }
         if (Bot::get().safeActive()) {
             bool old = m_isTestMode;
             m_isTestMode = true; // no new best in test mode
