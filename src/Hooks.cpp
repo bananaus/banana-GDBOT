@@ -45,6 +45,7 @@ class $modify(BGBBaseLayer, GJBaseGameLayer) {
             auto pl = static_cast<PlayLayer*>(static_cast<GJBaseGameLayer*>(this));
             auto& lt = bgb::LevelTest::get();
             auto& as = bgb::AutoSolve::get();
+            sim.onRealStep(pl);
             if (lt.running || as.running) {
                 sim.active = true;
                 if (lt.running) lt.tick(pl);
@@ -71,7 +72,6 @@ class $modify(BGBBaseLayer, GJBaseGameLayer) {
         bot.inProcess = true;
         GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
         bot.inProcess = false;
-        bgb::Sim::get().onRealStep(static_cast<PlayLayer*>(static_cast<GJBaseGameLayer*>(this)));
         if (bot.debugLog() && (bot.stepFrame % 480 == 0) && m_player1) {
             log::info("[pos] prog {} -> {} x {:.4f} y {:.4f} half {} last {}", bot.stepFrame, m_gameState.m_currentProgress,
                 m_player1->getPositionX(), m_player1->getPositionY(), isHalfTick, isLastTick);

@@ -114,7 +114,7 @@ void Sim::onRealStep(PlayLayer* pl) {
     if (!truthPending) return;
     if (frame(pl) >= truthFrame) {
         truthPending = false;
-        log::info("[sim] REAL    {}", posStr(pl));
+        log::info("[sim] REAL    {} (target {})", posStr(pl), truthFrame);
     }
 }
 
