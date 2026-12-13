@@ -380,9 +380,9 @@ AutoSolve& AutoSolve::get() {
     return as;
 }
 
-int AutoSolve::stepsPerDecision() const { return static_cast<int>(Mod::get()->getSavedValue<int64_t>("solve-k", 2)); }
+int AutoSolve::stepsPerDecision() const { return static_cast<int>(Mod::get()->getSavedValue<int64_t>("solve-k", 4)); }
 void AutoSolve::setStepsPerDecision(int v) { Mod::get()->setSavedValue<int64_t>("solve-k", v); }
-int AutoSolve::beamWidth() const { return static_cast<int>(Mod::get()->getSavedValue<int64_t>("solve-width", 48)); }
+int AutoSolve::beamWidth() const { return static_cast<int>(Mod::get()->getSavedValue<int64_t>("solve-width", 8)); }
 void AutoSolve::setBeamWidth(int v) { Mod::get()->setSavedValue<int64_t>("solve-width", v); }
 
 void AutoSolve::clearBeam() {
@@ -404,8 +404,8 @@ void AutoSolve::restartSearch(PlayLayer* pl) {
 void AutoSolve::start(PlayLayer* pl) {
     if (!pl || running || LevelTest::get().running) return;
     Bot::get().stop();
-    m_k = std::clamp(this->stepsPerDecision(), 1, 8);
-    m_width = std::clamp(this->beamWidth(), 8, 512);
+    m_k = std::clamp(this->stepsPerDecision(), 1, 16);
+    m_width = std::clamp(this->beamWidth(), 4, 256);
     m_retries = 0;
     bestPercent = 0.f;
     tries = 0;
@@ -516,7 +516,7 @@ bool AutoSolve::tick(PlayLayer* pl) {
             // every path died: try again from the start with a wider beam and finer steps
             if (m_retries < 2) {
                 m_retries++;
-                m_width = std::min(m_width * 4, 512);
+                m_width = std::min(m_width * 4, 256);
                 m_k = std::max(1, m_k / 2);
                 status = fmt::format("Retry {} (wider search), best {:.1f}%", m_retries, bestPercent);
                 this->restartSearch(pl);

@@ -215,10 +215,15 @@ void BotMenu::buildTabs() {
     as->addChild(m_asK);
     this->addButton(as, "-", { -150.f, 5.f }, menu_selector(BotMenu::onKMinus), 0.45f);
     this->addButton(as, "+", { 150.f, 5.f }, menu_selector(BotMenu::onKPlus), 0.45f);
-    auto asText = makeLabel("The bot tries again and again with the game's own physics\nand finds the clicks itself. Lower steps = more precise but slower.\nBest on easier levels. When solved, press Play or Save in the Bot tab.", 0.28f, "chatFont.fnt");
+    m_asW = makeLabel("", 0.35f);
+    m_asW->setPosition({ 0.f, -25.f });
+    as->addChild(m_asW);
+    this->addButton(as, "-", { -150.f, -25.f }, menu_selector(BotMenu::onWMinus), 0.45f);
+    this->addButton(as, "+", { 150.f, -25.f }, menu_selector(BotMenu::onWPlus), 0.45f);
+    auto asText = makeLabel("The bot moves many paths forward with the game's own physics\nand keeps the ones that survive. Fewer steps / more paths = smarter but slower.\nWhen solved, press Play or Save in the Bot tab.", 0.28f, "chatFont.fnt");
     asText->setScale(0.55f);
     asText->setAlignment(kCCTextAlignmentCenter);
-    asText->setPosition({ 0.f, -45.f });
+    asText->setPosition({ 0.f, -62.f });
     as->addChild(asText);
     this->addButton(as, "Self-test", { -70.f, -110.f }, menu_selector(BotMenu::onSimTest), 0.4f);
     this->addButton(as, "Physics probe", { 70.f, -110.f }, menu_selector(BotMenu::onProbe), 0.4f);
@@ -281,6 +286,7 @@ void BotMenu::refresh(float) {
     }
     if (m_asStatus) m_asStatus->setString(solve.running || solve.solved || solve.status != "Ready" ? solve.status.c_str() : "Ready");
     if (m_asK) m_asK->setString(fmt::format("Steps per decision: {}", solve.stepsPerDecision()).c_str());
+    if (m_asW) m_asW->setString(fmt::format("Paths kept: {}", solve.beamWidth()).c_str());
     if (m_status) m_status->setString(bot.statusText().c_str());
     if (m_offsetLabel) m_offsetLabel->setString(fmt::format("{}", bot.frameOffset()).c_str());
     if (m_fileLabel) {
@@ -520,7 +526,19 @@ void BotMenu::onKMinus(CCObject*) {
 
 void BotMenu::onKPlus(CCObject*) {
     auto& s = AutoSolve::get();
-    s.setStepsPerDecision(std::min(8, s.stepsPerDecision() * 2));
+    s.setStepsPerDecision(std::min(16, s.stepsPerDecision() * 2));
+    this->refresh();
+}
+
+void BotMenu::onWMinus(CCObject*) {
+    auto& s = AutoSolve::get();
+    s.setBeamWidth(std::max(4, s.beamWidth() / 2));
+    this->refresh();
+}
+
+void BotMenu::onWPlus(CCObject*) {
+    auto& s = AutoSolve::get();
+    s.setBeamWidth(std::min(256, s.beamWidth() * 2));
     this->refresh();
 }
 

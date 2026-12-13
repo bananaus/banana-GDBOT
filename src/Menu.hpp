@@ -55,6 +55,8 @@ protected:
     void onSolveStop(cocos2d::CCObject*);
     void onKMinus(cocos2d::CCObject*);
     void onKPlus(cocos2d::CCObject*);
+    void onWMinus(cocos2d::CCObject*);
+    void onWPlus(cocos2d::CCObject*);
     void onShowcase(cocos2d::CCObject*);
     void onProbe(cocos2d::CCObject*);
 
@@ -69,6 +71,7 @@ protected:
     cocos2d::CCLabelBMFont* m_ltDied = nullptr;
     cocos2d::CCLabelBMFont* m_asStatus = nullptr;
     cocos2d::CCLabelBMFont* m_asK = nullptr;
+    cocos2d::CCLabelBMFont* m_asW = nullptr;
     int m_fpPage = 0;
     cocos2d::CCLabelBMFont* m_status = nullptr;
     cocos2d::CCLabelBMFont* m_fileLabel = nullptr;
