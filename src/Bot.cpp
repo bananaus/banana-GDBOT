@@ -253,7 +253,7 @@ Result<> Bot::load(std::string const& fileName) {
 std::string Bot::statusText() const {
     switch (state) {
         case State::Recording: return fmt::format("REC  {} inputs", macro.inputs.size());
-        case State::Playing: return fmt::format("PLAY  {}/{}", playIndex, macro.inputs.size());
+        case State::Playing: return fmt::format("PLAY  {} of {}", playIndex, macro.inputs.size());
         default: return fmt::format("Idle  ({} inputs loaded)", macro.inputs.size());
     }
 }

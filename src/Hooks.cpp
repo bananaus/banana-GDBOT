@@ -104,8 +104,8 @@ class $modify(BGBPlayLayer, PlayLayer) {
         auto win = CCDirector::get()->getWinSize();
         f->safeLabel = CCLabelBMFont::create("SAFE MODE", "bigFont.fnt");
         f->safeLabel->setScale(0.35f);
-        f->safeLabel->setAnchorPoint({ 0.f, 0.f });
-        f->safeLabel->setPosition({ 6.f, 6.f });
+        f->safeLabel->setAnchorPoint({ 1.f, 1.f });
+        f->safeLabel->setPosition({ win.width - 6.f, win.height - 26.f });
         f->safeLabel->setOpacity(160);
         f->safeLabel->setColor({ 120, 255, 140 });
         f->safeLabel->setID("bgb-safe-label"_spr);
@@ -113,8 +113,8 @@ class $modify(BGBPlayLayer, PlayLayer) {
 
         f->statusLabel = CCLabelBMFont::create("", "bigFont.fnt");
         f->statusLabel->setScale(0.35f);
-        f->statusLabel->setAnchorPoint({ 0.f, 0.f });
-        f->statusLabel->setPosition({ 6.f, 20.f });
+        f->statusLabel->setAnchorPoint({ 1.f, 1.f });
+        f->statusLabel->setPosition({ win.width - 6.f, win.height - 40.f });
         f->statusLabel->setOpacity(190);
         f->statusLabel->setColor({ 255, 214, 10 });
         f->statusLabel->setID("bgb-status-label"_spr);
