@@ -1,5 +1,7 @@
 #pragma once
 
+#include <unordered_set>
+
 #include "Bot.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/Bindings.hpp>
@@ -106,6 +108,9 @@ private:
     struct State { cocos2d::CCObject* cp; int node; bool held; };
     std::vector<Node> m_nodes;
     std::vector<State> m_beam;
+    std::vector<State> m_next;          // children of the current decision (built across frames)
+    std::unordered_set<uint64_t> m_seen;
+    size_t m_idx = 0;                   // next beam state to expand
     size_t m_decision = 0;
     uint32_t m_startFrame = 0;
     int m_k = 2;
@@ -114,6 +119,7 @@ private:
     cocos2d::CCObject* m_rootCp = nullptr;
 
     void clearBeam();
+    void clearAll();
     void buildMacro(int node);
     void finish(PlayLayer* pl, std::string const& msg, bool ok);
     void restartSearch(PlayLayer* pl);

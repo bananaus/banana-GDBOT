@@ -12,19 +12,70 @@ Sim& Sim::get() {
     return sim;
 }
 
-CCObject* Sim::save(PlayLayer* pl) {
-    auto cp = pl->createCheckpoint();
-    if (cp) cp->retain();
-    return cp;
+namespace {
+// player values the game's checkpoints do not keep (jump timers, held buttons)
+struct PlayerExtra {
+    geode::SeedValueRSV jumpRelatedAC2;
+    double lastJumpTime = 0, lastLandTime = 0, lastFlipTime = 0, lastSpiderFlipTime = 0, totalTime = 0;
+    bool fixRobotJump = false, hasEverJumped = false, wasTouchingGround = false, isRising = false, touchingGround = false;
+    bool wasRobotJump = false, wasJumpBuffered = false, jumpBuffered = false, statePreJump = false, ringJumpedSincePress = false;
+    std::map<int, bool> holding;
+
+    void read(PlayerObject* p) {
+        jumpRelatedAC2 = p->m_jumpRelatedAC2;
+        lastJumpTime = p->m_lastJumpTime; lastLandTime = p->m_lastLandTime; lastFlipTime = p->m_lastFlipTime;
+        lastSpiderFlipTime = p->m_lastSpiderFlipTime; totalTime = p->m_totalTime;
+        fixRobotJump = p->m_fixRobotJump; hasEverJumped = p->m_hasEverJumped; wasTouchingGround = p->m_wasTouchingGround;
+        isRising = p->m_isRising; touchingGround = p->m_touchingGround; wasRobotJump = p->m_wasRobotJump;
+        wasJumpBuffered = p->m_wasJumpBuffered; jumpBuffered = p->m_jumpBuffered; statePreJump = p->m_statePreJump;
+        ringJumpedSincePress = p->m_ringJumpedSincePress;
+        holding = p->m_holdingButtons;
+    }
+    void write(PlayerObject* p) const {
+        p->m_jumpRelatedAC2 = jumpRelatedAC2;
+        p->m_lastJumpTime = lastJumpTime; p->m_lastLandTime = lastLandTime; p->m_lastFlipTime = lastFlipTime;
+        p->m_lastSpiderFlipTime = lastSpiderFlipTime; p->m_totalTime = totalTime;
+        p->m_fixRobotJump = fixRobotJump; p->m_hasEverJumped = hasEverJumped; p->m_wasTouchingGround = wasTouchingGround;
+        p->m_isRising = isRising; p->m_touchingGround = touchingGround; p->m_wasRobotJump = wasRobotJump;
+        p->m_wasJumpBuffered = wasJumpBuffered; p->m_jumpBuffered = jumpBuffered; p->m_statePreJump = statePreJump;
+        p->m_ringJumpedSincePress = ringJumpedSincePress;
+        p->m_holdingButtons = holding;
+    }
+};
+
+class SimSave : public CCObject {
+public:
+    CheckpointObject* cp = nullptr;
+    PlayerExtra p1, p2;
+    bool hasP2 = false;
+    ~SimSave() override { if (cp) cp->release(); }
+};
 }
 
-void Sim::load(PlayLayer* pl, CCObject* cp) {
-    if (!cp) return;
-    auto c = static_cast<CheckpointObject*>(cp);
+CCObject* Sim::save(PlayLayer* pl) {
+    auto cp = pl->createCheckpoint();
+    if (!cp) return nullptr;
+    auto s = new SimSave();
+    s->autorelease();
+    s->retain();
+    cp->retain();
+    s->cp = cp;
+    if (pl->m_player1) s->p1.read(pl->m_player1);
+    if (pl->m_player2) { s->p2.read(pl->m_player2); s->hasP2 = true; }
+    return s;
+}
+
+void Sim::load(PlayLayer* pl, CCObject* obj) {
+    if (!obj) return;
+    auto s = static_cast<SimSave*>(obj);
+    auto c = s->cp;
+    pl->m_queuedButtons.clear();
     pl->loadFromCheckpoint(c);
     // loadFromCheckpoint moves the sprites but not the physics position
     if (pl->m_player1 && c->m_player1Checkpoint) pl->m_player1->m_position = c->m_player1Checkpoint->m_position;
     if (pl->m_player2 && c->m_player2Checkpoint) pl->m_player2->m_position = c->m_player2Checkpoint->m_position;
+    if (pl->m_player1) s->p1.write(pl->m_player1);
+    if (pl->m_player2 && s->hasP2) s->p2.write(pl->m_player2);
     died = false;
     completed = false;
 }
