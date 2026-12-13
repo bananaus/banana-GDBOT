@@ -25,20 +25,39 @@ void Bot::setFrameOffset(int v) { Mod::get()->setSavedValue<int64_t>("frame-offs
 bool Bot::debugLog() const { return Mod::get()->getSavedValue<bool>("debug-log", false); }
 void Bot::setDebugLog(bool v) { Mod::get()->setSavedValue<bool>("debug-log", v); }
 
+void Bot::setCbfStepMode(bool on) {
+    auto cbf = Loader::get()->getLoadedMod("syzzi.click_between_frames");
+    if (!cbf) return;
+    if (on) {
+        if (cbfChanged) return;
+        if (cbf->getSettingValue<bool>("soft-toggle") || cbf->getSettingValue<bool>("click-on-steps")) return;
+        cbf->setSettingValue<bool>("click-on-steps", true);
+        cbfChanged = true;
+        log::info("CBF switched to Click on Steps while recording");
+    }
+    else if (cbfChanged) {
+        cbf->setSettingValue<bool>("click-on-steps", false);
+        cbfChanged = false;
+    }
+}
+
 void Bot::startRecording() {
     state = State::Recording;
     macro.inputs.clear();
-    macro.framerate = 240.0;
+    macro.framerate = 480.0;
     playIndex = 0;
+    this->setCbfStepMode(true);
 }
 
 void Bot::startPlaying() {
+    this->setCbfStepMode(false);
     state = State::Playing;
     playIndex = 0;
     botUsedThisAttempt = true;
 }
 
 void Bot::stop() {
+    this->setCbfStepMode(false);
     state = State::Idle;
     playIndex = 0;
 }
@@ -203,13 +222,13 @@ Result<> Bot::load(std::string const& fileName) {
     if (!root.isObject() || !root.contains("inputs")) return Err("No inputs in this macro");
 
     Macro m;
-    m.framerate = root["framerate"].asDouble().unwrapOr(240.0);
-    if (m.framerate <= 0) m.framerate = 240.0;
+    m.framerate = root["framerate"].asDouble().unwrapOr(480.0);
+    if (m.framerate <= 0) m.framerate = 480.0;
     if (root.contains("levelInfo")) {
         m.levelName = root["levelInfo"]["name"].asString().unwrapOr("");
         m.levelID = static_cast<int>(root["levelInfo"]["id"].asInt().unwrapOr(0));
     }
-    double scale = 240.0 / m.framerate;
+    double scale = 480.0 / m.framerate;
     int offset = this->frameOffset();
     auto arr = root["inputs"].asArray();
     if (arr.isErr()) return Err("Inputs are not a list");
@@ -225,7 +244,7 @@ Result<> Bot::load(std::string const& fileName) {
         m.inputs.push_back({ static_cast<uint32_t>(f), static_cast<uint8_t>(std::clamp<int64_t>(btn, 1, 3)), p2, down });
     }
     std::stable_sort(m.inputs.begin(), m.inputs.end(), [](Input const& a, Input const& b) { return a.frame < b.frame; });
-    m.framerate = 240.0;
+    m.framerate = 480.0;
     macro = std::move(m);
     playIndex = 0;
     return Ok();

@@ -17,7 +17,8 @@ struct Input {
 struct Macro {
     std::string levelName;
     int levelID = 0;
-    double framerate = 240.0;
+    // frames are GJGameState::m_currentProgress values (480 per second in 2.2091)
+    double framerate = 480.0;
     std::vector<Input> inputs;
 };
 
@@ -56,6 +57,11 @@ public:
     bool safeActive() const {
         return this->userSafeMode() || state == State::Playing || botUsedThisAttempt;
     }
+
+    // Click Between Frames makes real clicks land between physics steps, which a
+    // step based macro can't reproduce. While recording we switch it to "Click on Steps".
+    bool cbfChanged = false;
+    void setCbfStepMode(bool on);
 
     void startRecording();
     void startPlaying();

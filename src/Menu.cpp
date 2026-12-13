@@ -101,7 +101,7 @@ CCMenuItemSpriteExtra* BotMenu::addButton(CCNode* parent, char const* text, CCPo
 void BotMenu::buildTabs() {
     auto win = CCDirector::get()->getWinSize();
     CCPoint center = { win.width / 2, win.height / 2 };
-    char const* names[3] = { "Record/Play", "Level Test", "Showcase" };
+    char const* names[3] = { "Bot", "Level Test", "Showcase" };
     for (int i = 0; i < 3; i++) {
         auto spr = ButtonSprite::create(names[i], "bigFont.fnt", "GJ_button_04.png", 0.45f);
         auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(BotMenu::onTab));

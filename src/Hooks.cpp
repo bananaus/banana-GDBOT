@@ -24,13 +24,7 @@ class $modify(BGBBaseLayer, GJBaseGameLayer) {
         // while a macro plays, only the bot can click
         if (bot.state == State::Playing && !bot.injecting) return;
 
-        size_t qBefore = m_queuedButtons.size();
         GJBaseGameLayer::handleButton(down, button, isPlayer1);
-        if (bot.debugLog()) {
-            log::info("[hb] down {} btn {} p1 {} inProcess {} injecting {} queue {}->{} prog {} x {:.3f}", down, button, isPlayer1,
-                bot.inProcess, bot.injecting, qBefore, m_queuedButtons.size(), m_gameState.m_currentProgress,
-                m_player1 ? m_player1->getPositionX() : 0.f);
-        }
 
         if (bot.state == State::Recording && !bot.injecting) {
             uint32_t frame = bot.inProcess ? bot.stepFrame : m_gameState.m_currentProgress;
@@ -49,26 +43,12 @@ class $modify(BGBBaseLayer, GJBaseGameLayer) {
         bot.inProcess = true;
         GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
         bot.inProcess = false;
-        if (bot.debugLog() && (bot.stepFrame % 240 == 0) && m_player1) {
+        if (bot.debugLog() && (bot.stepFrame % 480 == 0) && m_player1) {
             log::info("[pos] prog {} -> {} x {:.4f} y {:.4f} half {} last {}", bot.stepFrame, m_gameState.m_currentProgress,
                 m_player1->getPositionX(), m_player1->getPositionY(), isHalfTick, isLastTick);
         }
     }
 
-    void processQueuedButtons(float dt, bool clearInputQueue) {
-        auto& bot = Bot::get();
-        if (!isPlayLayer(this) || !bot.debugLog() || m_queuedButtons.empty()) {
-            GJBaseGameLayer::processQueuedButtons(dt, clearInputQueue);
-            return;
-        }
-        for (auto const& c : m_queuedButtons) {
-            log::info("[q] before: btn {} push {} p2 {} step {} ts {:.6f} | prog {} stepFrame {} inProcess {} clear {}",
-                static_cast<int>(c.m_button), c.m_isPush, c.m_isPlayer2, c.m_step, c.m_timestamp,
-                m_gameState.m_currentProgress, bot.stepFrame, bot.inProcess, clearInputQueue);
-        }
-        GJBaseGameLayer::processQueuedButtons(dt, clearInputQueue);
-        log::info("[q] after: {} left, x {:.3f}", m_queuedButtons.size(), m_player1 ? m_player1->getPositionX() : 0.f);
-    }
 };
 
 class $modify(BGBPlayLayer, PlayLayer) {
