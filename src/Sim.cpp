@@ -1,4 +1,5 @@
 #include "Sim.hpp"
+#include "Bot.hpp"
 
 #include <chrono>
 
@@ -108,6 +109,60 @@ void Sim::selfTest(PlayLayer* pl) {
 
     truthFrame = p0 + 480;
     truthPending = true;
+}
+
+static char const* modeName(PlayerObject* p) {
+    if (p->m_isShip) return "ship";
+    if (p->m_isBall) return "ball";
+    if (p->m_isBird) return "ufo";
+    if (p->m_isDart) return "wave";
+    if (p->m_isRobot) return "robot";
+    if (p->m_isSpider) return "spider";
+    if (p->m_isSwing) return "swing";
+    return "cube";
+}
+
+void Sim::probe(PlayLayer* pl) {
+    if (!pl || !pl->m_player1) return;
+    auto start = this->save(pl);
+    if (!start) return;
+    active = true;
+    std::string out = "mode,hold,step,x,y,vy,ground,upside\n";
+    std::string last;
+    int settle = 0;
+    int const holds[] = { 1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 9999 };
+    for (int s = 0; s < 240 * 120; s++) {
+        auto p = pl->m_player1;
+        std::string m = modeName(p);
+        if (m != last) { last = m; settle = 60; }
+        if (settle > 0 && --settle == 0 && p->m_isOnGround) {
+            auto cp = this->save(pl);
+            for (int h : holds) {
+                this->load(pl, cp);
+                float x0 = pl->m_player1->m_position.x;
+                this->press(pl, 1, false, true);
+                for (int i = 0; i < 400; i++) {
+                    if (i == h) this->press(pl, 1, false, false);
+                    this->step(pl);
+                    auto q = pl->m_player1;
+                    out += fmt::format("{},{},{},{:.4f},{:.4f},{:.5f},{},{}\n", m, h, i + 1, q->m_position.x - x0,
+                        q->m_position.y, q->m_yVelocity, q->m_isOnGround, q->m_isUpsideDown);
+                }
+                if (Sim::holding(pl)) this->press(pl, 1, false, false);
+            }
+            this->load(pl, cp);
+            drop(cp);
+        }
+        else if (settle > 0 && settle < 2) settle = 2; // wait until the player is on the ground
+        this->step(pl);
+        if (pastEnd(pl)) break;
+    }
+    this->load(pl, start);
+    drop(start);
+    active = false;
+    auto path = Bot::get().macroDir() / "probe.csv";
+    (void)geode::utils::file::writeString(path, out);
+    log::info("[probe] wrote {} bytes", out.size());
 }
 
 void Sim::onRealStep(PlayLayer* pl) {

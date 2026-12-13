@@ -56,6 +56,7 @@ protected:
     void onKMinus(cocos2d::CCObject*);
     void onKPlus(cocos2d::CCObject*);
     void onShowcase(cocos2d::CCObject*);
+    void onProbe(cocos2d::CCObject*);
 
     void restartLevel();
 

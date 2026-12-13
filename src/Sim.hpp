@@ -31,6 +31,8 @@ public:
     bool truthPending = false;
     uint32_t truthFrame = 0;
     void selfTest(PlayLayer* pl);
+    // records jump arcs of every gamemode in the level (for level design), writes probe.csv
+    void probe(PlayLayer* pl);
     void onRealStep(PlayLayer* pl);
 };
 

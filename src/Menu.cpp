@@ -220,7 +220,8 @@ void BotMenu::buildTabs() {
     asText->setAlignment(kCCTextAlignmentCenter);
     asText->setPosition({ 0.f, -45.f });
     as->addChild(asText);
-    this->addButton(as, "Self-test", { 0.f, -110.f }, menu_selector(BotMenu::onSimTest), 0.4f);
+    this->addButton(as, "Self-test", { -70.f, -110.f }, menu_selector(BotMenu::onSimTest), 0.4f);
+    this->addButton(as, "Physics probe", { 70.f, -110.f }, menu_selector(BotMenu::onProbe), 0.4f);
 
     // ---------- Showcase ----------
     auto sc = m_tabMenus[3];
@@ -533,6 +534,13 @@ void BotMenu::onShowcase(CCObject*) {
     bot.showcase = true;
     this->restartLevel();
     this->onClose(nullptr);
+}
+
+void BotMenu::onProbe(CCObject*) {
+    auto pl = PlayLayer::get();
+    if (!pl) return;
+    Sim::get().probe(pl);
+    Notification::create("Probe written to probe.csv", NotificationIcon::Info)->show();
 }
 
 void BotMenu::onClose(CCObject*) {
