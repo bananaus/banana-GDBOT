@@ -87,6 +87,8 @@ public:
 
     int stepsPerDecision() const;
     void setStepsPerDecision(int v);
+    int beamWidth() const;
+    void setBeamWidth(int v);
 
     bool running = false;
     bool solved = false;
@@ -99,19 +101,22 @@ public:
     bool tick(PlayLayer* pl);
 
 private:
-    std::vector<uint8_t> m_acts;     // chosen action per decision (1 = hold)
-    std::vector<uint8_t> m_tried;    // tried actions mask per decision on the path (+ frontier)
-    std::map<size_t, cocos2d::CCObject*> m_cps;
-    bool m_valid = false;            // the game state is at the start of the frontier decision
-    bool m_held = false;
+    // beam search: many paths move forward together, one decision (K steps) at a time
+    struct Node { int parent; uint8_t act; };
+    struct State { cocos2d::CCObject* cp; int node; bool held; };
+    std::vector<Node> m_nodes;
+    std::vector<State> m_beam;
+    size_t m_decision = 0;
     uint32_t m_startFrame = 0;
     int m_k = 2;
+    int m_width = 48;
+    int m_retries = 0;
+    cocos2d::CCObject* m_rootCp = nullptr;
 
-    void clearCps();
-    bool restore(PlayLayer* pl);
-    bool runDecision(PlayLayer* pl, uint8_t act);
-    void buildMacro();
+    void clearBeam();
+    void buildMacro(int node);
     void finish(PlayLayer* pl, std::string const& msg, bool ok);
+    void restartSearch(PlayLayer* pl);
 };
 
 } // namespace bgb

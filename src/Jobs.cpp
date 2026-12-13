@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <chrono>
 #include <climits>
+#include <unordered_set>
 #include <cstdint>
 #include <cstdlib>
 
@@ -374,8 +375,6 @@ void LevelTest::onDeath(PlayLayer* pl) {
 // Auto Solve
 // =====================================================================
 
-static constexpr size_t CP_EVERY = 16;
-
 AutoSolve& AutoSolve::get() {
     static AutoSolve as;
     return as;
@@ -383,32 +382,48 @@ AutoSolve& AutoSolve::get() {
 
 int AutoSolve::stepsPerDecision() const { return static_cast<int>(Mod::get()->getSavedValue<int64_t>("solve-k", 2)); }
 void AutoSolve::setStepsPerDecision(int v) { Mod::get()->setSavedValue<int64_t>("solve-k", v); }
+int AutoSolve::beamWidth() const { return static_cast<int>(Mod::get()->getSavedValue<int64_t>("solve-width", 48)); }
+void AutoSolve::setBeamWidth(int v) { Mod::get()->setSavedValue<int64_t>("solve-width", v); }
 
-void AutoSolve::clearCps() {
-    for (auto& [i, cp] : m_cps) Sim::drop(cp);
-    m_cps.clear();
+void AutoSolve::clearBeam() {
+    for (auto& s : m_beam) Sim::drop(s.cp);
+    m_beam.clear();
+}
+
+void AutoSolve::restartSearch(PlayLayer* pl) {
+    this->clearBeam();
+    m_nodes.clear();
+    m_nodes.push_back({ -1, 0 });
+    m_decision = 0;
+    auto& sim = Sim::get();
+    sim.load(pl, m_rootCp);
+    sim.syncHold(pl, false);
+    m_beam.push_back({ sim.save(pl), 0, false });
 }
 
 void AutoSolve::start(PlayLayer* pl) {
     if (!pl || running || LevelTest::get().running) return;
     Bot::get().stop();
-    m_acts.clear();
-    m_tried.clear();
-    this->clearCps();
-    m_valid = true; // right after the restart the game is at decision 0
     m_k = std::clamp(this->stepsPerDecision(), 1, 8);
+    m_width = std::clamp(this->beamWidth(), 8, 512);
+    m_retries = 0;
     bestPercent = 0.f;
     tries = 0;
     solved = false;
-    running = true;
     status = "Searching...";
     pl->resetLevelFromStart();
     FMODAudioEngine::sharedEngine()->pauseAllMusic(true);
     m_startFrame = Sim::frame(pl);
+    Sim::drop(m_rootCp);
+    m_rootCp = Sim::get().save(pl);
+    running = m_rootCp != nullptr;
+    if (!running) { status = "Could not create a checkpoint"; return; }
+    this->restartSearch(pl);
 }
 
 void AutoSolve::finish(PlayLayer* pl, std::string const& msg, bool ok) {
-    this->clearCps();
+    this->clearBeam();
+    Sim::drop(m_rootCp);
     Sim::get().active = false;
     running = false;
     solved = ok;
@@ -421,129 +436,113 @@ void AutoSolve::cancel(PlayLayer* pl, std::string const& why) {
     this->finish(pl, why, false);
 }
 
-bool AutoSolve::restore(PlayLayer* pl) {
-    auto& sim = Sim::get();
-    size_t n = m_acts.size();
-    auto it = m_cps.upper_bound(n);
-    if (it == m_cps.begin()) return false;
-    --it;
-    size_t c = it->first;
-    sim.load(pl, it->second);
-    bool held = c > 0 ? m_acts[c - 1] != 0 : false;
-    sim.syncHold(pl, held);
-    for (size_t d = c; d < n; d++) {
-        bool want = m_acts[d] != 0;
-        if (want != held) sim.press(pl, 1, false, want);
-        held = want;
-        for (int i = 0; i < m_k; i++) {
-            if (!sim.step(pl)) return false;
-        }
-    }
-    m_valid = true;
-    return true;
-}
-
-bool AutoSolve::runDecision(PlayLayer* pl, uint8_t act) {
-    auto& sim = Sim::get();
-    size_t n = m_acts.size();
-    bool held = n > 0 ? m_acts[n - 1] != 0 : false;
-    bool want = act != 0;
-    if (want != held) sim.press(pl, 1, false, want);
-    for (int i = 0; i < m_k; i++) {
-        if (!sim.step(pl)) return false;
-        if (sim.completed || Sim::pastEnd(pl)) return true;
-    }
-    return true;
-}
-
-void AutoSolve::buildMacro() {
+void AutoSolve::buildMacro(int node) {
+    std::vector<uint8_t> acts;
+    for (int n = node; n > 0; n = m_nodes[n].parent) acts.push_back(m_nodes[n].act);
+    std::reverse(acts.begin(), acts.end());
     auto& bot = Bot::get();
     Macro m;
     m.framerate = 480.0;
-    m.levelName = bot.macro.levelName;
     if (auto pl = PlayLayer::get(); pl && pl->m_level) {
         m.levelName = pl->m_level->m_levelName;
         m.levelID = pl->m_level->m_levelID.value();
     }
+    m.inputs.push_back({ m_startFrame, 1, false, false });
     bool held = false;
-    for (size_t d = 0; d < m_acts.size(); d++) {
-        bool want = m_acts[d] != 0;
+    for (size_t d = 0; d < acts.size(); d++) {
+        bool want = acts[d] != 0;
         if (want != held) {
             m.inputs.push_back({ static_cast<uint32_t>(m_startFrame + d * m_k * 2), 1, false, want });
             held = want;
         }
     }
-    if (held) m.inputs.push_back({ static_cast<uint32_t>(m_startFrame + m_acts.size() * m_k * 2), 1, false, false });
+    if (held) m.inputs.push_back({ static_cast<uint32_t>(m_startFrame + acts.size() * m_k * 2), 1, false, false });
     bot.macro = std::move(m);
     bot.playIndex = 0;
+}
+
+// what makes two paths "the same" for the search
+static uint64_t stateKey(PlayLayer* pl, bool held) {
+    auto key = [](PlayerObject* p) -> uint64_t {
+        if (!p) return 0;
+        uint64_t y = static_cast<uint64_t>(static_cast<int64_t>(std::llround(p->m_position.y * 2.0)) & 0xffff);
+        uint64_t v = static_cast<uint64_t>(static_cast<int64_t>(std::llround(p->m_yVelocity * 4.0)) & 0xfff);
+        uint64_t f = (p->m_isOnGround ? 1 : 0) | (p->m_isUpsideDown ? 2 : 0) | (p->m_isShip ? 4 : 0) | (p->m_isBall ? 8 : 0)
+            | (p->m_isBird ? 16 : 0) | (p->m_isDart ? 32 : 0) | (p->m_isRobot ? 64 : 0) | (p->m_isSpider ? 128 : 0);
+        return (y << 28) | (v << 16) | (f << 8);
+    };
+    uint64_t k = key(pl->m_player1) ^ (key(pl->m_gameState.m_isDualMode ? pl->m_player2 : nullptr) * 1000003ull);
+    return k * 2 + (held ? 1 : 0);
 }
 
 bool AutoSolve::tick(PlayLayer* pl) {
     if (!running) return false;
     auto& sim = Sim::get();
-    sim.active = true;
     auto deadline = Clock::now() + TICK_BUDGET;
 
     while (running && Clock::now() < deadline) {
-        size_t n = m_acts.size();
-        if (m_tried.size() < n + 1) m_tried.resize(n + 1, 0);
-        uint8_t mask = m_tried[n];
-        uint8_t prefer = n > 0 ? m_acts[n - 1] : 0;
-        int act = -1;
-        if (!(mask & (1 << prefer))) act = prefer;
-        else if (!(mask & (1 << (1 - prefer)))) act = 1 - prefer;
-
-        if (act < 0) {
-            // both choices die here: go back one decision
-            if (n == 0) {
-                this->finish(pl, "Auto Solve could not find a way", false);
-                return true;
+        struct Cand { CCObject* cp; int node; bool held; };
+        std::vector<Cand> next;
+        std::unordered_set<uint64_t> seen;
+        for (auto const& st : m_beam) {
+            for (int a = 0; a < 2; a++) {
+                bool act = a == 0 ? st.held : !st.held; // keep doing the same thing first
+                sim.load(pl, st.cp);
+                sim.syncHold(pl, st.held);
+                if (act != st.held) sim.press(pl, 1, false, act);
+                tries++;
+                bool alive = true;
+                bool done = false;
+                for (int i = 0; i < m_k; i++) {
+                    if (!sim.step(pl)) { alive = false; break; }
+                    if (sim.completed || Sim::pastEnd(pl)) { done = true; break; }
+                }
+                if (!alive) continue;
+                int node = static_cast<int>(m_nodes.size());
+                m_nodes.push_back({ st.node, static_cast<uint8_t>(act ? 1 : 0) });
+                bestPercent = std::max(bestPercent, percentAt(pl, playerX(pl)));
+                if (done) {
+                    for (auto& c : next) Sim::drop(c.cp);
+                    this->buildMacro(node);
+                    this->finish(pl, "Solved! Press Play in the Bot tab", true);
+                    return true;
+                }
+                if (!seen.insert(stateKey(pl, act)).second) continue;
+                next.push_back({ sim.save(pl), node, act });
             }
-            m_tried.pop_back();
-            m_acts.pop_back();
-            m_valid = false;
-            for (auto it = m_cps.upper_bound(n - 1); it != m_cps.end();) {
-                Sim::drop(it->second);
-                it = m_cps.erase(it);
-            }
-            if (tries > 4'000'000) {
-                this->finish(pl, fmt::format("Stuck at {:.1f}%", bestPercent), false);
-                return true;
-            }
-            continue;
         }
-        m_tried[n] |= static_cast<uint8_t>(1 << act);
-
-        if (!m_valid && !this->restore(pl)) {
-            this->finish(pl, "Simulator error", false);
+        this->clearBeam();
+        if (next.empty()) {
+            // every path died: try again from the start with a wider beam and finer steps
+            if (m_retries < 2) {
+                m_retries++;
+                m_width = std::min(m_width * 4, 512);
+                m_k = std::max(1, m_k / 2);
+                status = fmt::format("Retry {} (wider search), best {:.1f}%", m_retries, bestPercent);
+                this->restartSearch(pl);
+                continue;
+            }
+            this->finish(pl, fmt::format("Stuck at {:.1f}%", bestPercent), false);
             return true;
         }
-        if (n % CP_EVERY == 0 && !m_cps.contains(n)) {
-            auto cp = sim.save(pl);
-            if (!cp) {
-                this->finish(pl, "Could not create a checkpoint", false);
-                return true;
+        // keep a spread of different states (every n-th one) when there are too many
+        if (static_cast<int>(next.size()) > m_width) {
+            std::vector<Cand> kept;
+            double stepSize = static_cast<double>(next.size()) / m_width;
+            for (int i = 0; i < m_width; i++) {
+                size_t idx = static_cast<size_t>(i * stepSize);
+                kept.push_back(next[idx]);
+                next[idx].cp = nullptr;
             }
-            m_cps[n] = cp;
+            for (auto& c : next) Sim::drop(c.cp);
+            next = std::move(kept);
         }
-
-        tries++;
-        if (!this->runDecision(pl, static_cast<uint8_t>(act))) {
-            m_valid = false;
-            continue;
-        }
-        m_acts.push_back(static_cast<uint8_t>(act));
-        m_tried.resize(n + 2, 0);
-        m_valid = true;
-        bestPercent = std::max(bestPercent, percentAt(pl, playerX(pl)));
-        status = fmt::format("Searching... best {:.1f}%", bestPercent);
-
-        if (sim.completed || Sim::pastEnd(pl)) {
-            this->buildMacro();
-            this->finish(pl, "Solved! Press Play in the Bot tab", true);
-            return true;
-        }
+        for (auto& c : next) m_beam.push_back({ c.cp, c.node, c.held });
+        m_decision++;
+        status = fmt::format("Searching... best {:.1f}% ({} paths)", bestPercent, m_beam.size());
     }
+    // show the furthest path on screen
+    if (!m_beam.empty()) sim.load(pl, m_beam.front().cp);
     return true;
 }
 
