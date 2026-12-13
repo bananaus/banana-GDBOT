@@ -30,9 +30,11 @@ jobs:
 
       - name: Publish dev build
         if: github.ref == 'refs/heads/main'
-        shell: bash
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete dev-build --yes --cleanup-tag || true
-          gh release create dev-build --prerelease --title "Dev build" --notes "Automatic build of ${GITHUB_SHA}" ${{ steps.build.outputs.build-output }}/*.geode
+          gh release delete dev-build --yes --cleanup-tag
+          $files = Get-ChildItem -Path "${{ steps.build.outputs.build-output }}" -Filter *.geode | ForEach-Object { $_.FullName }
+          gh release create dev-build --prerelease --title "Dev build" --notes "Automatic build of $env:GITHUB_SHA" $files
+          exit 0
