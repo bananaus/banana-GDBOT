@@ -5,17 +5,34 @@
 	},
 	"id": "bananaus.banana-gdbot",
 	"name": "banana-GDBOT",
-	"version": "v0.2.0",
+	"version": "v0.3.0",
 	"developer": "bananaus",
 	"description": "Record & playback bot with frame perfect tools and Safe Mode. Made with Claude (AI).",
-	"tags": ["gameplay", "utility"],
+	"tags": [
+		"gameplay",
+		"utility"
+	],
 	"settings": {
 		"open-menu": {
 			"type": "keybind",
 			"name": "Open menu",
 			"description": "Opens the banana-GDBOT menu.",
-			"default": ["LeftAlt"],
+			"default": [
+				"LeftAlt"
+			],
 			"category": "universal"
+		},
+		"banana-menu": {
+			"type": "bool",
+			"name": "Banana main menu",
+			"description": "Main menu background and ground are always banana coloured.",
+			"default": true
+		},
+		"menu-own-icons": {
+			"type": "bool",
+			"name": "Only my icon in the menu",
+			"description": "The icons flying across the main menu always use your own icon and colours.",
+			"default": true
 		}
 	}
 }

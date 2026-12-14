@@ -1,3 +1,7 @@
+# v0.3.0
+- Banana main menu: the menu background and ground are always banana coloured (setting).
+- Only my icon: the icons flying across the main menu use your own icons and colours (setting).
+
 # v0.2.0
 - Level Test: frame perfect finder (configurable FPS and frame threshold), FP list with %, live FP counter, early/late death report, most-died FPs.
 - Auto Solve (experimental): the bot searches for the clicks by itself using the game's physics. Works on simple parts; gets stuck on hard jumps.
