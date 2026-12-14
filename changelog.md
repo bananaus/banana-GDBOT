@@ -1,3 +1,6 @@
+# v0.3.1
+- Only my icon now also catches menu players that respawn without a reset.
+
 # v0.3.0
 - Banana main menu: the menu background and ground are always banana coloured (setting).
 - Only my icon: the icons flying across the main menu use your own icons and colours (setting).

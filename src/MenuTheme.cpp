@@ -13,6 +13,27 @@ namespace {
 }
 
 class $modify(BananaMenuGameLayer, MenuGameLayer) {
+    struct Fields {
+        PlayerObject* lastPlayer = nullptr;
+        float lastX = 1e9f;
+        int lastMode = -1;
+    };
+
+    static int modeOf(PlayerObject* p) {
+        return (p->m_isShip ? 1 : 0) | (p->m_isBall ? 2 : 0) | (p->m_isBird ? 4 : 0) | (p->m_isDart ? 8 : 0) |
+               (p->m_isRobot ? 16 : 0) | (p->m_isSpider ? 32 : 0) | (p->m_isSwing ? 64 : 0);
+    }
+
+    // the game can respawn the menu player without going through resetPlayer, so watch for it every frame
+    void watchPlayer() {
+        if (!ownIcons() || !m_playerObject) return;
+        auto f = m_fields.self();
+        auto p = m_playerObject;
+        float x = p->getPositionX();
+        int mode = modeOf(p);
+        if (p != f->lastPlayer || mode != f->lastMode || x < f->lastX - 40.f) this->applyOwnIcons();
+        f->lastPlayer = p; f->lastX = x; f->lastMode = mode;
+    }
     ccColor3B getBGColor(int index) {
         if (bananaMenu()) return BANANA_BG;
         return MenuGameLayer::getBGColor(index);
@@ -44,10 +65,15 @@ class $modify(BananaMenuGameLayer, MenuGameLayer) {
     void update(float dt) {
         MenuGameLayer::update(dt);
         this->applyBanana();
+        this->watchPlayer();
     }
 
     void resetPlayer() {
         MenuGameLayer::resetPlayer();
+        this->applyOwnIcons();
+    }
+
+    void applyOwnIcons() {
         if (!ownIcons() || !m_playerObject) return;
         auto gm = GameManager::get();
         auto p = m_playerObject;
