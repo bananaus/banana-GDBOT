@@ -1,3 +1,6 @@
+# v0.3.2
+- Only my icon also applies to icons other mods throw across the menu (Icon Ninja).
+
 # v0.3.1
 - Only my icon now also catches menu players that respawn without a reset.
 

@@ -1,6 +1,7 @@
 // Banana main menu: banana-coloured background/ground and only the player's own icons flying around.
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuGameLayer.hpp>
+#include <unordered_map>
 
 using namespace geode::prelude;
 
@@ -17,7 +18,35 @@ class $modify(BananaMenuGameLayer, MenuGameLayer) {
         PlayerObject* lastPlayer = nullptr;
         float lastX = 1e9f;
         int lastMode = -1;
+        std::unordered_map<PlayerObject*, int> seen;   // other icons (e.g. Icon Ninja) -> mode they were given
     };
+
+    void collectPlayers(CCNode* node, std::vector<PlayerObject*>& out, int depth = 0) {
+        if (!node || depth > 6) return;
+        auto children = node->getChildren();
+        if (!children) return;
+        for (auto child : CCArrayExt<CCNode*>(children)) {
+            if (auto po = typeinfo_cast<PlayerObject*>(child)) out.push_back(po);
+            else this->collectPlayers(child, out, depth + 1);
+        }
+    }
+
+    // every icon flying around the menu (also ones added by other mods) gets the player's own icon once
+    void ownAllPlayers() {
+        if (!ownIcons()) return;
+        auto f = m_fields.self();
+        std::vector<PlayerObject*> players;
+        this->collectPlayers(this, players);
+        std::unordered_map<PlayerObject*, int> now;
+        for (auto po : players) {
+            if (po == m_playerObject) continue;
+            int mode = modeOf(po);
+            auto it = f->seen.find(po);
+            if (it == f->seen.end() || it->second != mode) applyIconsTo(po);
+            now[po] = mode;
+        }
+        f->seen.swap(now);
+    }
 
     static int modeOf(PlayerObject* p) {
         return (p->m_isShip ? 1 : 0) | (p->m_isBall ? 2 : 0) | (p->m_isBird ? 4 : 0) | (p->m_isDart ? 8 : 0) |
@@ -66,6 +95,7 @@ class $modify(BananaMenuGameLayer, MenuGameLayer) {
         MenuGameLayer::update(dt);
         this->applyBanana();
         this->watchPlayer();
+        this->ownAllPlayers();
     }
 
     void resetPlayer() {
@@ -75,8 +105,11 @@ class $modify(BananaMenuGameLayer, MenuGameLayer) {
 
     void applyOwnIcons() {
         if (!ownIcons() || !m_playerObject) return;
+        applyIconsTo(m_playerObject);
+    }
+
+    static void applyIconsTo(PlayerObject* p) {
         auto gm = GameManager::get();
-        auto p = m_playerObject;
         p->updatePlayerFrame(gm->getPlayerFrame());
         if (p->m_isShip) p->updatePlayerShipFrame(gm->getPlayerShip());
         else if (p->m_isBall) p->updatePlayerRollFrame(gm->getPlayerBall());
