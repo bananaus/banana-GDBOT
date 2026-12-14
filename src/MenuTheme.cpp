@@ -22,7 +22,7 @@ class $modify(BananaMenuGameLayer, MenuGameLayer) {
     };
 
     void collectPlayers(CCNode* node, std::vector<PlayerObject*>& out, int depth = 0) {
-        if (!node || depth > 6) return;
+        if (!node || depth > 8) return;
         auto children = node->getChildren();
         if (!children) return;
         for (auto child : CCArrayExt<CCNode*>(children)) {
@@ -36,7 +36,8 @@ class $modify(BananaMenuGameLayer, MenuGameLayer) {
         if (!ownIcons()) return;
         auto f = m_fields.self();
         std::vector<PlayerObject*> players;
-        this->collectPlayers(this, players);
+        CCNode* root = CCDirector::get()->getRunningScene();
+        this->collectPlayers(root ? root : static_cast<CCNode*>(this), players);
         std::unordered_map<PlayerObject*, int> now;
         for (auto po : players) {
             if (po == m_playerObject) continue;
